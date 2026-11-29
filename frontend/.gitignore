@@ -1,2 +1,23 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+.next-build/
+out/
+build/
+tsconfig.tsbuildinfo
+
+# Vercel
 .vercel
+
+# Environment & Secrets
+.env
 .env*
+!.env.example
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
