@@ -1,0 +1,149 @@
+@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --foreground-rgb: 17, 17, 17;
+  --background-rgb: 250, 246, 236;
+  --primary-orange: #FF5D00;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  color: rgb(var(--foreground-rgb));
+  background-color: #FAF6EC;
+  font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  min-height: 100vh;
+}
+
+/* Container Brutalism Utilities */
+.brutal-box {
+  border: 2.5px solid #111111;
+  box-shadow: 4px 4px 0px 0px #111111;
+  background-color: #FFFFFF;
+}
+
+.brutal-box-lg {
+  border: 3px solid #111111;
+  box-shadow: 6px 6px 0px 0px #111111;
+  background-color: #FFFFFF;
+}
+
+.brutal-box-sm {
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0px 0px #111111;
+  background-color: #FFFFFF;
+}
+
+/* Tactile Brutalist Buttons */
+.btn-brutal {
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0px 0px #111111;
+  transition: transform 0.1s ease-out, box-shadow 0.1s ease-out, background-color 0.15s ease;
+}
+.btn-brutal:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px 0px #111111;
+}
+.btn-brutal:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0px 0px 0px 0px #111111;
+}
+
+/* Legacy Chunky Classes Unified to Primary Orange Brutalism */
+.btn-chunky-green,
+.btn-chunky-amber,
+.btn-chunky-violet {
+  background-color: #FF5D00;
+  color: #FFFFFF;
+  border: 2px solid #111111;
+  box-shadow: 4px 4px 0px 0px #111111;
+  transition: all 0.1s ease-in-out;
+}
+.btn-chunky-green:hover,
+.btn-chunky-amber:hover,
+.btn-chunky-violet:hover {
+  background-color: #E55300;
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px 0px #111111;
+}
+.btn-chunky-green:active,
+.btn-chunky-amber:active,
+.btn-chunky-violet:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 0 #111111;
+}
+
+.btn-chunky-zinc {
+  background-color: #FFFFFF;
+  color: #111111;
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0px 0px #111111;
+  transition: all 0.1s ease-in-out;
+}
+.btn-chunky-zinc:hover {
+  background-color: #FFF0E5;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px 0px #111111;
+}
+.btn-chunky-zinc:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 #111111;
+}
+
+/* Hand-Written Marker Highlighter (Orange Primary) */
+.marker-orange,
+.marker-yellow {
+  background: linear-gradient(
+    104deg,
+    rgba(255, 93, 0, 0) 0.9%,
+    rgba(255, 93, 0, 0.25) 2.4%,
+    rgba(255, 93, 0, 0.22) 93%,
+    rgba(255, 93, 0, 0) 98%
+  );
+  padding: 0 6px;
+}
+
+.tape-top {
+  position: relative;
+}
+.tape-top::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 72px;
+  height: 20px;
+  background-color: rgba(255, 240, 229, 0.9);
+  border: 1.5px solid rgba(17, 17, 17, 0.5);
+  z-index: 10;
+}
+
+/* Clean Brutalist Scrollbar */
+.brutal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #FF5D00 transparent;
+}
+.brutal-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.brutal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.brutal-scroll::-webkit-scrollbar-thumb {
+  background-color: #111111;
+  border-radius: 9999px;
+}
+.brutal-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #FF5D00;
+}
