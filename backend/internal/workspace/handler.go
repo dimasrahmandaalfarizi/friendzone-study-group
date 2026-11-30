@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"https://github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/auth"
+	"github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/auth"
 )
 
 type Handler struct {

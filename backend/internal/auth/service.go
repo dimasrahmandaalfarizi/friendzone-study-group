@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"https://github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/config"
+	"github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/config"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"

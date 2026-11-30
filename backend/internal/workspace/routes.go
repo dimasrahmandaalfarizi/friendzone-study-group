@@ -2,7 +2,7 @@ package workspace
 
 import (
 	"net/http"
-	"https://github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/auth"
+	"github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/auth"
 )
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {

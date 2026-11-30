@@ -1,4 +1,4 @@
-module https://github.com/dimasrahmandaalfarizi/friendzone-study-group
+module github.com/dimasrahmandaalfarizi/friendzone-study-group
 
 go 1.26.0
 
