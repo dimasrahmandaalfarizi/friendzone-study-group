@@ -188,7 +188,7 @@ export function AuthSplitView({ initialMode = "register" }: AuthSplitViewProps) 
               &ldquo;Veteran&rdquo; Jawa Timur dengan pencocokan AI dan anti-mangkir.
             </p>
 
-            {/* Google OAuth & Quick Demo Button */}
+            {/* Sign in with Google & Quick Demo Button */}
             <div className="mt-5 space-y-2.5">
               <button
                 type="button"
@@ -198,15 +198,37 @@ export function AuthSplitView({ initialMode = "register" }: AuthSplitViewProps) 
                     : "/api/auth/google/login";
                 }}
                 disabled={loading}
-                className="btn-brutal flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5D00] py-2.5 text-xs font-black text-white hover:bg-[#E55300] disabled:opacity-50"
+                className="btn-brutal flex w-full items-center justify-center gap-2.5 rounded-xl bg-white py-2.5 px-4 text-xs font-black text-[#111111] hover:bg-[#FFF0E5] disabled:opacity-50"
               >
-                <span>Masuk dengan Akun Google</span>
+                <svg
+                  className="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.3 0 6.08-1.09 8.105-2.96l-3.88-3.05c-1.08.72-2.45 1.16-4.225 1.16-3.25 0-6-2.19-6.98-5.15H1.01v3.14C3.03 21.15 7.21 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.02 14c-.25-.72-.39-1.5-.39-2.3s.14-1.58.39-2.3V6.26H1.01C.37 7.54 0 8.98 0 10.5c0 1.52.37 2.96 1.01 4.24l4.01-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.85c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.85 1.01 7l4.01 3.14C6 7.04 8.75 4.85 12 4.85Z"
+                  />
+                </svg>
+                <span>Sign in with Google</span>
               </button>
               <button
                 type="button"
                 onClick={handleDemoLogin}
                 disabled={loading}
-                className="btn-brutal flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-xs font-bold text-[#111111] hover:bg-[#FFF0E5] disabled:opacity-50"
+                className="btn-brutal flex w-full items-center justify-center gap-2 rounded-xl bg-[#FAF6EC] py-2.5 text-xs font-bold text-[#111111] hover:bg-[#FFF0E5] disabled:opacity-50"
               >
                 <span>Masuk Cepat via Akun Demo UPNVJT</span>
               </button>
