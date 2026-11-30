@@ -2,11 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { User, StudyMode } from "@/types";
+import { User } from "@/types";
 import { APIClient } from "@/lib/api-client";
-import { UPNVJT_FACULTIES } from "@/lib/upnvjt-data";
 import { StreakBadge } from "@/components/layout/streak-badge";
-import { ArrowRight, Check, LogIn } from "lucide-react";
+import { ArrowRight, LogIn } from "lucide-react";
 
 const DEFAULT_PROFILE: User = {
   id: "me",
@@ -127,16 +126,51 @@ function resizeImageToDataUrl(file: File, maxSize = 256): Promise<string> {
   });
 }
 
+interface MomentumDay {
+  label: string;
+  date: string;
+  hours: number;
+}
+
+interface ProfileMomentum {
+  days: MomentumDay[];
+  total_hours: number;
+  total_sessions: number;
+  top_streak: number;
+}
+
+const DEFAULT_MOMENTUM: ProfileMomentum = {
+  days: Array.from({ length: 14 }, (_, idx) => {
+    const i = 13 - idx;
+    return {
+      label: i === 0 ? "HARI INI" : `H-${i}`,
+      date: "",
+      hours: 0,
+    };
+  }),
+  total_hours: 0,
+  total_sessions: 0,
+  top_streak: 5,
+};
+
 export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<User>(DEFAULT_PROFILE);
-  const [editOpen, setEditOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [momentum, setMomentum] = useState<ProfileMomentum>(DEFAULT_MOMENTUM);
   const [success, setSuccess] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
-  const [newCourse, setNewCourse] = useState("");
-  const [newInterest, setNewInterest] = useState("");
+
+  const loadMomentum = async () => {
+    try {
+      const m = await APIClient.get<ProfileMomentum>("/profile/momentum");
+      if (m?.days?.length === 14) {
+        setMomentum(m);
+      }
+    } catch {
+      // Keep default empty momentum when unauthenticated
+    }
+  };
 
   useEffect(() => {
     async function loadProfile() {
@@ -155,6 +189,7 @@ export default function ProfilePage() {
             learning_style: me.learning_style || DEFAULT_PROFILE.learning_style,
           });
           setNeedsAuth(false);
+          await loadMomentum();
         }
       } catch {
         setNeedsAuth(!APIClient.getToken());
@@ -174,6 +209,7 @@ export default function ProfilePage() {
       });
     }
     setNeedsAuth(false);
+    await loadMomentum();
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -205,53 +241,6 @@ export default function ProfilePage() {
     } finally {
       e.target.value = "";
     }
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      if (!APIClient.getToken()) {
-        await APIClient.loginDemoAccount();
-        setNeedsAuth(false);
-      }
-      const updated = await APIClient.put<User>("/profile/me", user);
-      if (updated) {
-        setUser((prev) => ({ ...prev, ...updated }));
-      }
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 2500);
-    } catch {
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 2000);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const addCourse = () => {
-    if (newCourse.trim()) {
-      setUser({ ...user, courses: [...user.courses, newCourse.trim()] });
-      setNewCourse("");
-    }
-  };
-
-  const removeCourse = (idx: number) => {
-    setUser({ ...user, courses: user.courses.filter((_, i) => i !== idx) });
-  };
-
-  const addInterest = () => {
-    if (newInterest.trim()) {
-      setUser({ ...user, interests: [...user.interests, newInterest.trim()] });
-      setNewInterest("");
-    }
-  };
-
-  const removeInterest = (idx: number) => {
-    setUser({
-      ...user,
-      interests: user.interests.filter((_, i) => i !== idx),
-    });
   };
 
   return (
@@ -291,7 +280,7 @@ export default function ProfilePage() {
                 )}
               </div>
               <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
-                <StreakBadge days={5} variant="avatar" />
+                <StreakBadge days={momentum.top_streak} variant="avatar" />
               </div>
             </div>
 
@@ -422,342 +411,97 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Momentum Akuntabilitas 14 Hari Chart */}
-        <div className="rounded-xl border-2 border-[#111111] bg-[#FAF6EC] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-xs font-bold text-[#111111]">
-              ● Momentum Akuntabilitas 14 Hari Terakhir (UPNVJT)
-            </span>
-            <div className="flex items-center gap-4 font-mono text-[10px] font-bold">
-              <span className="text-[#FF5D00]">● Sesi Fokus Terverifikasi</span>
-              <span className="text-[#52525B]">-- Target Harian (2.0J/hari)</span>
+        {/* Momentum Akuntabilitas 14 Hari Chart (Dinamis dari study_evaluations) */}
+        {(() => {
+          const days = momentum.days;
+          const maxHours = Math.max(2.5, ...days.map((d) => d.hours));
+          const points = days.map((d, i) => {
+            const x = 10 + (i / (days.length - 1)) * 680;
+            const y = 92 - (d.hours / maxHours) * 76;
+            return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...d };
+          });
+          const linePath = points
+            .map((pt, idx) => `${idx === 0 ? "M" : "L"} ${pt.x} ${pt.y}`)
+            .join(" ");
+          const areaPath = `${linePath} L 690 95 L 10 95 Z`;
+          const targetY = Number((92 - (2.0 / maxHours) * 76).toFixed(1));
+          const axisIndices = [0, 4, 8, 12, 13];
+
+          return (
+            <div className="rounded-xl border-2 border-[#111111] bg-[#FAF6EC] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs font-bold text-[#111111]">
+                  ● Momentum Akuntabilitas 14 Hari Terakhir ({momentum.total_hours}J • {momentum.total_sessions} Sesi)
+                </span>
+                <div className="flex items-center gap-4 font-mono text-[10px] font-bold">
+                  <span className="text-[#FF5D00]">● Sesi Fokus Terverifikasi</span>
+                  <span className="text-[#52525B]">-- Target Harian (2.0J/hari)</span>
+                </div>
+              </div>
+
+              <div className="mt-3 relative h-28 w-full">
+                <svg
+                  viewBox="0 0 700 100"
+                  className="h-full w-full overflow-visible"
+                  preserveAspectRatio="none"
+                >
+                  {/* Target dashed line (2.0J/hari) */}
+                  <line
+                    x1="0"
+                    y1={targetY}
+                    x2="700"
+                    y2={targetY}
+                    stroke="#111111"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 4"
+                    opacity="0.35"
+                  />
+                  {/* Orange Area Fill */}
+                  <path d={areaPath} fill="rgba(255, 93, 0, 0.18)" />
+                  {/* Orange Line */}
+                  <path
+                    d={linePath}
+                    fill="none"
+                    stroke="#FF5D00"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {points.map((pt, idx) => (
+                    <circle
+                      key={pt.label}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={idx === points.length - 1 ? "4.5" : "3.5"}
+                      fill={idx === points.length - 1 ? "#FF5D00" : "#FFFFFF"}
+                      stroke="#111111"
+                      strokeWidth="2"
+                    >
+                      <title>{`${pt.label}: ${pt.hours} Jam`}</title>
+                    </circle>
+                  ))}
+                </svg>
+              </div>
+
+              <div className="mt-1 flex justify-between font-mono text-[10px] font-bold text-[#52525B]">
+                {axisIndices.map((idx) => {
+                  const pt = points[idx];
+                  const isToday = idx === 13;
+                  return (
+                    <span
+                      key={pt.label}
+                      className={isToday ? "text-[#FF5D00]" : undefined}
+                    >
+                      {pt.label} ({pt.hours}J)
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-
-          <div className="mt-3 relative h-28 w-full">
-            <svg
-              viewBox="0 0 700 100"
-              className="h-full w-full overflow-visible"
-              preserveAspectRatio="none"
-            >
-              {/* Target dashed line */}
-              <line
-                x1="0"
-                y1="72"
-                x2="700"
-                y2="72"
-                stroke="#111111"
-                strokeWidth="1.5"
-                strokeDasharray="4 4"
-                opacity="0.35"
-              />
-              {/* Orange Area Fill */}
-              <path
-                d="M 10 82 C 80 74, 130 58, 200 50 C 270 44, 330 38, 400 32 C 470 28, 550 22, 690 16 L 690 95 L 10 95 Z"
-                fill="rgba(255, 93, 0, 0.18)"
-              />
-              {/* Orange Curve */}
-              <path
-                d="M 10 82 C 80 74, 130 58, 200 50 C 270 44, 330 38, 400 32 C 470 28, 550 22, 690 16"
-                fill="none"
-                stroke="#FF5D00"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-              />
-              {[
-                [10, 82],
-                [115, 65],
-                [215, 49],
-                [315, 41],
-                [415, 31],
-                [530, 24],
-                [690, 16],
-              ].map(([cx, cy], idx) => (
-                <circle
-                  key={idx}
-                  cx={cx}
-                  cy={cy}
-                  r="4"
-                  fill={idx === 6 ? "#FF5D00" : "#FFFFFF"}
-                  stroke="#111111"
-                  strokeWidth="2"
-                />
-              ))}
-            </svg>
-          </div>
-
-          <div className="mt-1 flex justify-between font-mono text-[10px] font-bold text-[#52525B]">
-            <span>H-13 (2.2J)</span>
-            <span>H-9 (3.8J)</span>
-            <span>H-5 (5.2J)</span>
-            <span>H-1 (6.4J)</span>
-            <span className="text-[#FF5D00]">HARI INI (6.9J)</span>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
-      {/* Collapsible Edit Profile Form (Syncs directly to Neon Postgres) */}
-      {editOpen && (
-        <form
-          onSubmit={handleSave}
-          className="rounded-2xl border-[3px] border-[#111111] bg-white p-6 sm:p-8 shadow-brutal-lg space-y-5"
-        >
-          <div className="flex items-center justify-between border-b-2 border-[#111111]/15 pb-3">
-            <h2 className="text-lg font-bold text-[#111111]">
-              Edit Biodata &amp; Preferensi Belajar
-            </h2>
-            <span className="font-mono text-[10px] font-bold text-[#FF5D00]">
-              Tersimpan ke PostgreSQL + pgvector
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Nama Lengkap
-              </label>
-              <input
-                type="text"
-                value={user.full_name}
-                onChange={(e) => setUser({ ...user, full_name: e.target.value })}
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3.5 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Universitas
-              </label>
-              <input
-                type="text"
-                value={user.university}
-                onChange={(e) => setUser({ ...user, university: e.target.value })}
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3.5 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Fakultas (UPNVJT)
-              </label>
-              <select
-                value={user.faculty || ""}
-                onChange={(e) => setUser({ ...user, faculty: e.target.value })}
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3.5 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              >
-                <option value="">Pilih Fakultas</option>
-                {UPNVJT_FACULTIES.map((f) => (
-                  <option key={f.name} value={f.name}>
-                    {f.name} ({f.short})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Program Studi / Jurusan
-              </label>
-              <input
-                type="text"
-                value={user.major}
-                onChange={(e) => setUser({ ...user, major: e.target.value })}
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3.5 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-              Bio Singkat
-            </label>
-            <textarea
-              rows={2}
-              value={user.bio}
-              onChange={(e) => setUser({ ...user, bio: e.target.value })}
-              className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3.5 py-2 font-note text-base text-[#111111] outline-none focus:bg-[#FFF0E5]"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Mode Belajar
-              </label>
-              <select
-                value={user.study_mode}
-                onChange={(e) =>
-                  setUser({ ...user, study_mode: e.target.value as StudyMode })
-                }
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              >
-                <option value="BOTH">Fleksibel (Keduanya)</option>
-                <option value="ONLINE">Daring Saja</option>
-                <option value="OFFLINE">Luring (Tatap Muka)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Jam Aktif
-              </label>
-              <select
-                value={user.learning_style?.time || "NIGHT_OWL"}
-                onChange={(e) =>
-                  setUser({
-                    ...user,
-                    learning_style: {
-                      ...user.learning_style,
-                      time: e.target.value as any,
-                    },
-                  })
-                }
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              >
-                <option value="NIGHT_OWL">Night Owl (Malam)</option>
-                <option value="EARLY_BIRD">Early Bird (Pagi)</option>
-                <option value="FLEXIBLE">Fleksibel</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Suasana Favorit
-              </label>
-              <select
-                value={user.learning_style?.place || "CAFE"}
-                onChange={(e) =>
-                  setUser({
-                    ...user,
-                    learning_style: {
-                      ...user.learning_style,
-                      place: e.target.value as any,
-                    },
-                  })
-                }
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              >
-                <option value="CAFE">Kafe / Sambil Ngobrol</option>
-                <option value="LIBRARY">Perpustakaan (Hening)</option>
-                <option value="CAMPUS">Area Kampus / Gazebo</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Metode Belajar
-              </label>
-              <select
-                value={user.learning_style?.method || "POMODORO"}
-                onChange={(e) =>
-                  setUser({
-                    ...user,
-                    learning_style: {
-                      ...user.learning_style,
-                      method: e.target.value as any,
-                    },
-                  })
-                }
-                className="mt-1.5 w-full rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3 py-2 text-xs font-bold text-[#111111] outline-none focus:bg-[#FFF0E5]"
-              >
-                <option value="POMODORO">Pomodoro</option>
-                <option value="SPRINT">Sprint Fokus</option>
-                <option value="DISCUSSION">Diskusi Aktif</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Courses & Interests */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Mata Kuliah Semester Ini
-              </label>
-              <div className="mt-2 flex flex-wrap gap-1.5 mb-2">
-                {user.courses.map((c, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#111111] bg-[#FFF0E5] px-2.5 py-0.5 text-xs font-bold text-[#111111]"
-                  >
-                    {c}
-                    <button
-                      type="button"
-                      onClick={() => removeCourse(i)}
-                      className="font-mono text-[#FF5D00]"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newCourse}
-                  onChange={(e) => setNewCourse(e.target.value)}
-                  placeholder="Tambah matkul..."
-                  className="flex-1 rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3 py-1.5 text-xs font-bold outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addCourse}
-                  className="btn-brutal rounded-xl bg-white px-3 py-1.5 text-xs font-bold"
-                >
-                  Tambah
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[#111111]">
-                Minat Riset &amp; Lomba
-              </label>
-              <div className="mt-2 flex flex-wrap gap-1.5 mb-2">
-                {user.interests.map((item, i) => (
-                  <span
-                    key={i}
-                    className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#111111] bg-[#FAF6EC] px-2.5 py-0.5 text-xs font-bold text-[#111111]"
-                  >
-                    {item}
-                    <button
-                      type="button"
-                      onClick={() => removeInterest(i)}
-                      className="font-mono text-[#FF5D00]"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newInterest}
-                  onChange={(e) => setNewInterest(e.target.value)}
-                  placeholder="Tambah minat..."
-                  className="flex-1 rounded-xl border-2 border-[#111111] bg-[#FAF6EC] px-3 py-1.5 text-xs font-bold outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addInterest}
-                  className="btn-brutal rounded-xl bg-white px-3 py-1.5 text-xs font-bold"
-                >
-                  Tambah
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn-brutal inline-flex items-center gap-2 rounded-xl bg-[#FF5D00] px-6 py-3 text-xs font-bold text-white hover:bg-[#E55300] disabled:opacity-50"
-          >
-            {success ? (
-              <>
-                <Check className="h-4 w-4 stroke-[3]" />
-                Tersimpan ke Database!
-              </>
-            ) : (
-              <span>{saving ? "Menyimpan..." : "Simpan Perubahan Profil"}</span>
-            )}
-          </button>
-        </form>
-      )}
 
       {/* Bottom 2-Column Split: Workspace History & Peer Trust Portfolio */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

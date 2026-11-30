@@ -48,7 +48,6 @@ export function LandingFeaturesBento() {
     ? overview.stats.avg_rating.toFixed(2)
     : "4.95";
   const totalStudents = overview?.stats?.total_students ?? 6;
-  const totalUniversities = overview?.stats?.total_universities ?? 4;
   const recentChat = overview?.recent_chat;
 
   return (
