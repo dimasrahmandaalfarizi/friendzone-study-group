@@ -1,2 +1,13 @@
 /docs/*
+
+# Environment & Secrets
 .env
+.env.*
+!.env.example
+
+# Go Binaries & Build
+*.exe
+*.test
+*.out
+bin/
+tmp/
