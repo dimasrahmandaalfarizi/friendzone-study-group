@@ -73,17 +73,17 @@ func main() {
 	}
 	cancel()
 
-	// 2. Inisialisasi Redis
-	rdb := redis.NewClient(&redis.Options{
-		Addr:     cfg.RedisAddr,
-		Password: cfg.RedisPassword,
-		DB:       0,
-	})
+	// 2. Inisialisasi Redis (mendukung Upstash Redis via REDIS_URL/KV_URL maupun Redis lokal)
+	redisOpts, err := cfg.RedisOptions()
+	if err != nil {
+		log.Fatalf("Failed to parse Redis configuration: %v", err)
+	}
+	rdb := redis.NewClient(redisOpts)
 	defer rdb.Close()
 
 	ctxRedis, cancelRedis := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := rdb.Ping(ctxRedis).Err(); err != nil {
-		log.Fatalf("Failed to ping Redis: %v", err)
+		log.Fatalf("Failed to ping Redis (%s): %v", redisOpts.Addr, err)
 	}
 	cancelRedis()
 
