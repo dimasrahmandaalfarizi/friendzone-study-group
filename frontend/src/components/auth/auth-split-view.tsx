@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -21,6 +21,19 @@ export function AuthSplitView({ initialMode = "register" }: AuthSplitViewProps) 
   const [agreed, setAgreed] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthToken = params.get("oauth_token");
+    const oauthError = params.get("oauth_error");
+    if (oauthToken) {
+      APIClient.setToken(oauthToken);
+      router.replace("/discovery");
+    } else if (oauthError) {
+      setError(`Login Google gagal (${oauthError}). Silakan coba lagi.`);
+    }
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,19 +188,20 @@ export function AuthSplitView({ initialMode = "register" }: AuthSplitViewProps) 
               &ldquo;Veteran&rdquo; Jawa Timur dengan pencocokan AI dan anti-mangkir.
             </p>
 
-            {/* Google OAuth (Go Backend) & Quick Demo Button */}
+            {/* Google OAuth & Quick Demo Button */}
             <div className="mt-5 space-y-2.5">
-              {APIClient.hasExternalGoBackend() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    window.location.href = APIClient.getGoogleLoginUrl();
-                  }}
-                  className="btn-brutal flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5D00] py-2.5 text-xs font-black text-white hover:bg-[#E55300]"
-                >
-                  <span>Masuk dengan Google OAuth</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = APIClient.hasExternalGoBackend()
+                    ? APIClient.getGoogleLoginUrl()
+                    : "/api/auth/google/login";
+                }}
+                disabled={loading}
+                className="btn-brutal flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF5D00] py-2.5 text-xs font-black text-white hover:bg-[#E55300] disabled:opacity-50"
+              >
+                <span>Masuk dengan Akun Google</span>
+              </button>
               <button
                 type="button"
                 onClick={handleDemoLogin}

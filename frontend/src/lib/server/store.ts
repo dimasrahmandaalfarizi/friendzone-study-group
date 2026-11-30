@@ -741,6 +741,56 @@ export async function getCandidateDeck(
     if (!meRows[0]) return [];
     const me = mapUserRow(meRows[0]);
     const meVec = await generateEmbedding(buildProfileSummary(me));
+    const vecLiteral = `[${meVec.join(",")}]`;
+
+    if (g.__friendzoneHasPgvector) {
+      const args: any[] = [currentUserId, vecLiteral];
+      let sql = `
+        SELECT u.*,
+          GREATEST(0, ROUND(((1 - (u.embedding <=> $2::vector)) * 100)::numeric, 1)) AS vector_pct
+        FROM users u
+        WHERE u.id != $1
+          AND u.id NOT IN (SELECT target_id FROM swipes WHERE swiper_id = $1)
+          AND u.embedding IS NOT NULL
+      `;
+      let idx = 3;
+      if (scopeSameCampus && me.university) {
+        sql += ` AND u.university = $${idx}`;
+        args.push(me.university);
+        idx++;
+      }
+      if (mode && mode !== "BOTH") {
+        sql += ` AND (u.study_mode = $${idx} OR u.study_mode = 'BOTH')`;
+        args.push(mode);
+        idx++;
+      }
+      sql += ` ORDER BY u.embedding <=> $2::vector ASC LIMIT 15`;
+
+      try {
+        const { rows } = await pool.query(sql, args);
+        if (rows.length > 0) {
+          return rows
+            .map((row: any) => {
+              const candidate = mapUserRow(row);
+              const sharedCourses = (candidate.courses || []).filter((c) =>
+                (me.courses || []).includes(c)
+              ).length;
+              const basePct = Number(row.vector_pct || 72);
+              const score = Math.min(
+                99,
+                Math.max(60, Math.round(basePct + sharedCourses * 3))
+              );
+              return {
+                ...toSafeUser(candidate),
+                match_score: score,
+              };
+            })
+            .sort((a, b) => b.match_score - a.match_score);
+        }
+      } catch (err) {
+        console.warn("pgvector SQL fallback to JS cosine:", err);
+      }
+    }
 
     const args: any[] = [currentUserId];
     let sql = `
@@ -1536,5 +1586,96 @@ export async function getLandingOverview(): Promise<LandingOverview> {
           message: lastChat.message,
         }
       : undefined,
+  };
+}
+
+export interface MomentumDay {
+  label: string;
+  date: string;
+  hours: number;
+}
+
+export interface ProfileMomentum {
+  days: MomentumDay[];
+  total_hours: number;
+  total_sessions: number;
+  top_streak: number;
+}
+
+export async function getProfileMomentum(userId: string): Promise<ProfileMomentum> {
+  const today = new Date();
+  const buckets = new Map<string, number>();
+  const orderedDates: { key: string; label: string }[] = [];
+
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400_000);
+    const key = d.toISOString().slice(0, 10);
+    const label = i === 0 ? "HARI INI" : `H-${i}`;
+    buckets.set(key, 0);
+    orderedDates.push({ key, label });
+  }
+
+  let totalSessions = 0;
+  let topStreak = 0;
+
+  const pool = await ensurePostgresReady();
+  if (pool) {
+    const { rows } = await pool.query(
+      `SELECT TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS day_key,
+              SUM(session_duration_minutes)::int AS total_minutes,
+              COUNT(id)::int AS cnt
+       FROM study_evaluations
+       WHERE (evaluator_id = $1 OR evaluated_user_id = $1)
+         AND created_at >= NOW() - INTERVAL '14 days'
+       GROUP BY day_key`,
+      [userId]
+    );
+    for (const r of rows) {
+      if (buckets.has(r.day_key)) {
+        buckets.set(r.day_key, Number((Number(r.total_minutes || 0) / 60).toFixed(1)));
+      }
+      totalSessions += Number(r.cnt || 0);
+    }
+
+    const { rows: streakRows } = await pool.query(
+      `SELECT COALESCE(MAX(current_streak), 0)::int AS max_streak
+       FROM matches
+       WHERE user_a_id = $1 OR user_b_id = $1`,
+      [userId]
+    );
+    topStreak = Number(streakRows[0]?.max_streak || 0);
+  } else {
+    const mem = getMemStore();
+    for (const ev of mem.evaluations) {
+      if (ev.evaluator_id !== userId && ev.evaluated_user_id !== userId) continue;
+      const key = ev.created_at.slice(0, 10);
+      if (buckets.has(key)) {
+        const prev = buckets.get(key) || 0;
+        buckets.set(key, Number((prev + ev.session_duration_minutes / 60).toFixed(1)));
+      }
+      totalSessions += 1;
+    }
+    for (const m of mem.matches) {
+      if (m.user_a_id === userId || m.user_b_id === userId) {
+        if ((m.current_streak || 0) > topStreak) topStreak = m.current_streak;
+      }
+    }
+  }
+
+  const days: MomentumDay[] = orderedDates.map((d) => ({
+    label: d.label,
+    date: d.key,
+    hours: buckets.get(d.key) || 0,
+  }));
+
+  const totalHours = Number(
+    days.reduce((sum, d) => sum + d.hours, 0).toFixed(1)
+  );
+
+  return {
+    days,
+    total_hours: totalHours,
+    total_sessions: totalSessions,
+    top_streak: topStreak,
   };
 }
