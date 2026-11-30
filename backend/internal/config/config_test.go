@@ -156,3 +156,27 @@ func TestRedisOptionsInvalidURL(t *testing.T) {
 		t.Fatal("expected error for unsupported redis URL scheme")
 	}
 }
+
+func TestAppPortPrecedence(t *testing.T) {
+	t.Run("prefers PORT over APP_PORT", func(t *testing.T) {
+		setRequiredBaseEnv(t)
+		t.Setenv("PORT", "3001")
+		t.Setenv("APP_PORT", "8080")
+
+		cfg := Load()
+		if cfg.AppPort != "3001" {
+			t.Fatalf("expected AppPort 3001, got %q", cfg.AppPort)
+		}
+	})
+
+	t.Run("falls back to APP_PORT when PORT is empty", func(t *testing.T) {
+		setRequiredBaseEnv(t)
+		t.Setenv("PORT", "")
+		t.Setenv("APP_PORT", "9090")
+
+		cfg := Load()
+		if cfg.AppPort != "9090" {
+			t.Fatalf("expected AppPort 9090, got %q", cfg.AppPort)
+		}
+	})
+}

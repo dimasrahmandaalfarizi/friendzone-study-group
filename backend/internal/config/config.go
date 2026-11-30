@@ -42,7 +42,7 @@ func Load() *Config {
 	}
 
 	return &Config{
-		AppPort:            getEnv("APP_PORT", "8080"),
+		AppPort:            getEnv("PORT", getEnv("APP_PORT", "8080")),
 		IsProduction:       getEnv("APP_ENV", "development") == "production",
 		AllowedOrigins:     origins,
 		GoogleClientID:     mustGetEnv("GOOGLE_CLIENT_ID"),
