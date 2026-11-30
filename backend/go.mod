@@ -1,4 +1,4 @@
-module github.com/BallSpins/friendzone
+module https://github.com/dimasrahmandaalfarizi/friendzone-study-group
 
 go 1.26.0
 

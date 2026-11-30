@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BallSpins/friendzone/internal/config"
+	"https://github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/config"
 )
 
 type mockSessionRepository struct {

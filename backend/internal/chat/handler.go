@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/BallSpins/friendzone/internal/auth"
+	"https://github.com/dimasrahmandaalfarizi/friendzone-study-group/internal/auth"
 	"github.com/redis/go-redis/v9"
 )
 
